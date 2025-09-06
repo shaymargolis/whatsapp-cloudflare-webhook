@@ -3,6 +3,7 @@ interface Env {
   GOOGLE_PRIVATE_KEY: string; // PKCS8 PEM from service account
   GOOGLE_SPREADSHEET_ID: string;
   GOOGLE_SHEET_NAME: string; // e.g., "Sheet1"
+  WHATSAPP_VERIFY_TOKEN?: string; // token used for webhook verification
 }
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -125,9 +126,34 @@ function jsonResponse(data: unknown, init?: ResponseInit): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { method } = request;
+    const url = new URL(request.url);
 
     if (method === "GET") {
-      // Basic health endpoint. For WhatsApp verification, customize as needed.
+      // WhatsApp/Meta Webhook Verification
+      const mode = url.searchParams.get("hub.mode");
+      const challenge = url.searchParams.get("hub.challenge");
+      const verifyToken = url.searchParams.get("hub.verify_token");
+
+      if (mode === "subscribe" && challenge) {
+        try {
+          console.log("Verification request:", { path: url.pathname, mode });
+        } catch {}
+
+        const expected = env.WHATSAPP_VERIFY_TOKEN;
+        if (!expected) {
+          console.error("Missing WHATSAPP_VERIFY_TOKEN env var for verification");
+          return new Response("Missing verify token", { status: 500 });
+        }
+        if (verifyToken === expected) {
+          return new Response(challenge, {
+            status: 200,
+            headers: { "content-type": "text/plain; charset=UTF-8" },
+          });
+        }
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      // Basic health endpoint when not a verification request
       return new Response("ok", { status: 200 });
     }
 
@@ -164,4 +190,3 @@ export default {
     return jsonResponse({ status: "ok" }, { status: 200 });
   },
 };
-

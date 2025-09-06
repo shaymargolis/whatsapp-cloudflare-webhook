@@ -55,5 +55,21 @@ npm run deploy
 
 - The worker appends rows as `[ISO timestamp, JSON payload]` to the sheet named by `GOOGLE_SHEET_NAME` in the spreadsheet `GOOGLE_SPREADSHEET_ID`.
 - Private key newlines are normalized automatically if stored with literal `\n` sequences in env vars.
-- For WhatsApp webhook verification (GET with `hub.challenge`), you can expand the GET handler in `src/worker.ts` as needed.
+- WhatsApp webhook verification supported: send a GET with `hub.mode=subscribe`, `hub.challenge`, and `hub.verify_token`. The worker validates `hub.verify_token` against `WHATSAPP_VERIFY_TOKEN` and echoes `hub.challenge`.
 
+## Verification Setup
+
+1. Set `WHATSAPP_VERIFY_TOKEN` in `.dev.vars` (and as a Cloudflare secret for deploy):
+
+   ```bash
+   wrangler secret put WHATSAPP_VERIFY_TOKEN
+   ```
+
+2. In Meta App Dashboard, configure your webhook endpoint URL (e.g., `https://<your-worker>.<subdomain>.workers.dev/`) and use the SAME verify token string.
+3. Meta will send a verification GET like:
+
+   ```text
+   GET /?hub.mode=subscribe&hub.challenge=1158201444&hub.verify_token=your-token
+   ```
+
+   If the token matches, the worker responds with the `hub.challenge` value and HTTP 200.
